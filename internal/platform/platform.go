@@ -31,11 +31,11 @@ const (
 
 // Detection is the outcome of Detect.
 type Detection struct {
-	Platform   string // empty when nothing matched
-	Confidence string // empty when Platform is empty
-	Frontend   string // JavaScript framework, if one was recognised
-	Headless   bool   // a modern JS storefront framework was recognised
-	Evidence   []string
+	Platform   string   `json:"platform"`             // empty when nothing matched
+	Confidence string   `json:"confidence,omitempty"` // empty when Platform is empty
+	Frontend   string   `json:"frontend,omitempty"`   // JavaScript framework, if one was recognised
+	Headless   bool     `json:"headless"`             // a modern JS storefront framework was recognised
+	Evidence   []string `json:"evidence,omitempty"`
 }
 
 type signal struct {

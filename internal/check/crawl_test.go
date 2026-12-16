@@ -234,8 +234,8 @@ func TestLooksLikeHTML(t *testing.T) {
 		{"nil", nil, false},
 	}
 	for _, tc := range tests {
-		if got := looksLikeHTML(tc.f); got != tc.want {
-			t.Errorf("%s: looksLikeHTML = %v, want %v", tc.name, got, tc.want)
+		if got := LooksLikeHTML(tc.f); got != tc.want {
+			t.Errorf("%s: LooksLikeHTML = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

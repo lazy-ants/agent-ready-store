@@ -19,7 +19,9 @@ var trainingAgents = []string{"GPTBot", "Google-Extended", "CCBot", "Applebot-Ex
 // samplePaths are probed for each agent: the root and typical catalogue paths.
 var samplePaths = []string{"/", "/products/sample-item", "/product/sample-item", "/collections/all"}
 
-func looksLikeHTML(f *Fetch) bool {
+// LooksLikeHTML reports whether a response is an HTML page, judged by its
+// Content-Type and by its first bytes.
+func LooksLikeHTML(f *Fetch) bool {
 	if f == nil || f.Resp == nil {
 		return false
 	}
@@ -43,7 +45,7 @@ func describe(f *Fetch) string {
 		return fmt.Sprintf("not found (HTTP %d)", f.Status())
 	case !f.OK():
 		return fmt.Sprintf("unexpected status (HTTP %d)", f.Status())
-	case looksLikeHTML(f):
+	case LooksLikeHTML(f):
 		return "returns an HTML page instead of the expected file"
 	}
 	return "ok"
@@ -60,7 +62,7 @@ func RobotsTxt(ev *Evidence) Result {
 		if f.Absent() {
 			b.note("Crawlers treat a missing robots.txt as \"everything is allowed\", but you cannot state a policy for AI agents.")
 		}
-	case looksLikeHTML(f):
+	case LooksLikeHTML(f):
 		b.summary("robots.txt " + describe(f))
 		b.note("This usually means a catch-all route serves the storefront for unknown URLs.")
 	case ev.RobotsFile == nil || len(ev.RobotsFile.Groups) == 0:
@@ -98,9 +100,9 @@ func accessFor(ev *Evidence, agent string) agentAccess {
 func robotsReadable(ev *Evidence) (readable, absent bool) {
 	f := ev.Robots
 	switch {
-	case f.OK() && !looksLikeHTML(f):
+	case f.OK() && !LooksLikeHTML(f):
 		return true, false
-	case f.Absent() || (f.OK() && looksLikeHTML(f)):
+	case f.Absent() || (f.OK() && LooksLikeHTML(f)):
 		return false, true // no real robots.txt: crawlers assume everything is allowed
 	}
 	return false, false // unreachable or not attempted: the real policy is unknown
@@ -219,7 +221,7 @@ func LLMSTxt(ev *Evidence) Result {
 	b.note("llms.txt is a community proposal, not a standard. Support by AI products is still limited, so it carries a small weight.")
 
 	f := ev.LLMS
-	if !f.OK() || looksLikeHTML(f) {
+	if !f.OK() || LooksLikeHTML(f) {
 		b.summary("no llms.txt: " + describe(f))
 		return b.finish()
 	}
