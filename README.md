@@ -11,6 +11,12 @@ It works on any store and has extra checks for Shopify. One static binary, stand
 agentready https://shop.example
 ```
 
+<p align="center">
+  <img src="docs/demo.gif" alt="agentready auditing a Shopify-style test store: score 89/100, grade B" width="85%">
+</p>
+
+<p align="center"><em>Demo: a run against the bundled Shopify-style test fixture. Long lines are trimmed to fit the window.</em></p>
+
 ## Why
 
 An assistant cannot recommend what it cannot read. It needs to be allowed in (`robots.txt`), to find your products (sitemap), and to understand them without guessing (schema.org `Product` and `Offer` data with a price, a currency and a stock status). Stores in the US and the EU are all moving in this direction, and most of the work is plain, boring web hygiene that a script can check.
