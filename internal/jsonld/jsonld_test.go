@@ -156,15 +156,15 @@ func TestParseNumericPrice(t *testing.T) {
 }
 
 func TestParseBrandVariants(t *testing.T) {
-	tests := map[string]string{
-		`{"@type":"Product","brand":"Plain"}`:                           "Plain",
-		`{"@type":"Product","brand":{"@type":"Brand","name":"Obj"}}`:    "Obj",
-		`{"@type":"Product","brand":[{"name":"First"},{"name":"Two"}]}`: "First",
-		`{"@type":"Product"}`:                                           "",
+	tests := []struct{ in, want string }{
+		{`{"@type":"Product","brand":"Plain"}`, "Plain"},
+		{`{"@type":"Product","brand":{"@type":"Brand","name":"Obj"}}`, "Obj"},
+		{`{"@type":"Product","brand":[{"name":"First"},{"name":"Two"}]}`, "First"},
+		{`{"@type":"Product"}`, ""},
 	}
-	for in, want := range tests {
-		if got := Parse([]string{in}).Products[0].Brand; got != want {
-			t.Errorf("brand of %s = %q, want %q", in, got, want)
+	for _, tc := range tests {
+		if got := Parse([]string{tc.in}).Products[0].Brand; got != tc.want {
+			t.Errorf("brand of %s = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
