@@ -8,5 +8,6 @@ func registry() []Check {
 		AITrainingPolicy,
 		Sitemap,
 		LLMSTxt,
+		ProductData,
 	}
 }
