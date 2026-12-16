@@ -158,4 +158,4 @@ CI runs on Go 1.22 and the current stable release. See [CONTRIBUTING.md](CONTRIB
 
 ## License
 
-MIT. Copyright (c) 2026 Lazy Ants. Built by [Lazy Ants](https://lazy-ants.com), who help teams get stores ready for agentic commerce.
+MIT © Lazy Ants
