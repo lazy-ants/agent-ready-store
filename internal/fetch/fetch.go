@@ -39,6 +39,7 @@ type Options struct {
 	MaxBodyBytes int64
 	AllowPrivate bool // permit loopback and private destinations
 	UserAgent    string
+	PerHost      int // maximum concurrent requests to one host
 
 	// TLSClientConfig overrides the TLS settings. Intended for tests.
 	TLSClientConfig *tls.Config
@@ -53,6 +54,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.MaxBodyBytes <= 0 {
 		o.MaxBodyBytes = 2 << 20
+	}
+	if o.PerHost <= 0 {
+		o.PerHost = 3
 	}
 	if o.UserAgent == "" {
 		o.UserAgent = DefaultUserAgent
@@ -75,6 +79,7 @@ type Response struct {
 type Client struct {
 	http     *http.Client
 	opts     Options
+	limiter  *limiter
 	requests atomic.Int64
 }
 
@@ -92,10 +97,12 @@ func New(o Options) *Client {
 		TLSHandshakeTimeout:   o.Timeout,
 		ResponseHeaderTimeout: o.Timeout,
 		ForceAttemptHTTP2:     true,
+		MaxIdleConnsPerHost:   o.PerHost,
 	}
 	return &Client{
-		http: &http.Client{Transport: tr, Timeout: o.Timeout},
-		opts: o,
+		http:    &http.Client{Transport: tr, Timeout: o.Timeout},
+		opts:    o,
+		limiter: newLimiter(o.PerHost),
 	}
 }
 
@@ -138,6 +145,12 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	release, err := c.limiter.acquire(ctx, u.Host)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 
 	redirects := 0
 	hc := *c.http

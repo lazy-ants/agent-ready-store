@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -263,4 +264,96 @@ func TestParseTargetUnsupportedSchemeIsTyped(t *testing.T) {
 	if !errors.Is(err, ErrUnsupportedScheme) {
 		t.Fatalf("err = %v, want ErrUnsupportedScheme", err)
 	}
+}
+
+func TestPerHostLimitCapsConcurrentRequests(t *testing.T) {
+	var inFlight, peak int32
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		inFlight++
+		if inFlight > peak {
+			peak = inFlight
+		}
+		mu.Unlock()
+		time.Sleep(60 * time.Millisecond)
+		mu.Lock()
+		inFlight--
+		mu.Unlock()
+	}))
+	defer srv.Close()
+
+	c := newClient(Options{PerHost: 2})
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := c.Get(context.Background(), srv.URL); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if peak > 2 {
+		t.Fatalf("peak concurrency = %d, want at most 2", peak)
+	}
+	if peak == 0 {
+		t.Fatal("no request reached the server")
+	}
+}
+
+func TestLimiterWaitingRequestHonoursContext(t *testing.T) {
+	l := newLimiter(1)
+	release, err := l.acquire(context.Background(), "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := l.acquire(ctx, "example.com"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want DeadlineExceeded", err)
+	}
+}
+
+func TestLimiterSlotsAreIndependentPerHost(t *testing.T) {
+	l := newLimiter(1)
+	r1, err := l.acquire(context.Background(), "a.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r1()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	r2, err := l.acquire(ctx, "b.example")
+	if err != nil {
+		t.Fatalf("a different host must not wait: %v", err)
+	}
+	r2()
+}
+
+func TestLimiterHostsAreCaseInsensitive(t *testing.T) {
+	l := newLimiter(1)
+	r1, _ := l.acquire(context.Background(), "Example.COM")
+	defer r1()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := l.acquire(ctx, "example.com"); err == nil {
+		t.Fatal("host names must share a slot regardless of case")
+	}
+}
+
+func TestLimiterReleaseFreesTheSlot(t *testing.T) {
+	l := newLimiter(1)
+	r, _ := l.acquire(context.Background(), "h")
+	r()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	r2, err := l.acquire(ctx, "h")
+	if err != nil {
+		t.Fatalf("slot should be free after release: %v", err)
+	}
+	r2()
 }
