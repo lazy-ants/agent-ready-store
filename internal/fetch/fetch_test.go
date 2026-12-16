@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -178,32 +179,32 @@ func TestGetMeasuresTimeToFirstByte(t *testing.T) {
 }
 
 func TestGetSendsTheConfiguredUserAgent(t *testing.T) {
-	var got string
+	var got atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.Header.Get("User-Agent")
+		got.Store(r.Header.Get("User-Agent"))
 	}))
 	defer srv.Close()
 
 	if _, err := newClient(Options{UserAgent: "custom/1.0"}).Get(context.Background(), srv.URL); err != nil {
 		t.Fatal(err)
 	}
-	if got != "custom/1.0" {
-		t.Fatalf("User-Agent = %q", got)
+	if got.Load() != "custom/1.0" {
+		t.Fatalf("User-Agent = %v", got.Load())
 	}
 }
 
 func TestGetUsesTheDefaultUserAgent(t *testing.T) {
-	var got string
+	var got atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.Header.Get("User-Agent")
+		got.Store(r.Header.Get("User-Agent"))
 	}))
 	defer srv.Close()
 
 	if _, err := newClient(Options{}).Get(context.Background(), srv.URL); err != nil {
 		t.Fatal(err)
 	}
-	if got != DefaultUserAgent {
-		t.Fatalf("User-Agent = %q, want the default", got)
+	if got.Load() != DefaultUserAgent {
+		t.Fatalf("User-Agent = %v, want the default", got.Load())
 	}
 }
 

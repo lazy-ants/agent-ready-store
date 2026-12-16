@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/lazy-ants/agent-ready-store/internal/fetch"
@@ -266,29 +267,59 @@ func TestHelpFlagExitsCleanly(t *testing.T) {
 	}
 }
 
+// userAgents records the User-Agent of every request a fake store receives.
+// An audit fetches several files at once, so the recorder is synchronised.
+type userAgents struct {
+	mu   sync.Mutex
+	seen []string
+}
+
+func (u *userAgents) handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u.mu.Lock()
+		u.seen = append(u.seen, r.Header.Get("User-Agent"))
+		u.mu.Unlock()
+		http.NotFound(w, r)
+	})
+}
+
+func (u *userAgents) all() []string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return append([]string(nil), u.seen...)
+}
+
 func TestUserAgentIdentifiesTheTool(t *testing.T) {
-	var got string
-	site := testsite.New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.Header.Get("User-Agent")
-	}), false)
+	rec := &userAgents{}
+	site := testsite.New(rec.handler(), false)
 	defer site.Close()
 
 	run(t, nil, "-allow-private", site.URL)
-	if !strings.HasPrefix(got, "agentready/test (+https://github.com/lazy-ants/agent-ready-store)") {
-		t.Fatalf("User-Agent = %q", got)
+	agents := rec.all()
+	if len(agents) == 0 {
+		t.Fatal("the fake store received no request")
+	}
+	for _, got := range agents {
+		if got != "agentready/test (+https://github.com/lazy-ants/agent-ready-store)" {
+			t.Errorf("User-Agent = %q", got)
+		}
 	}
 }
 
 func TestCustomUserAgent(t *testing.T) {
-	var got string
-	site := testsite.New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got = r.Header.Get("User-Agent")
-	}), false)
+	rec := &userAgents{}
+	site := testsite.New(rec.handler(), false)
 	defer site.Close()
 
 	run(t, nil, "-allow-private", "-user-agent", "acme-audit/2", site.URL)
-	if got != "acme-audit/2" {
-		t.Fatalf("User-Agent = %q", got)
+	agents := rec.all()
+	if len(agents) == 0 {
+		t.Fatal("the fake store received no request")
+	}
+	for _, got := range agents {
+		if got != "acme-audit/2" {
+			t.Errorf("User-Agent = %q", got)
+		}
 	}
 }
 
