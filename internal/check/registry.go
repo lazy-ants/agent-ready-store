@@ -12,5 +12,7 @@ func registry() []Check {
 		PageMetadata,
 		Policies,
 		Transport,
+		CatalogHints,
+		PlatformInfo,
 	}
 }
