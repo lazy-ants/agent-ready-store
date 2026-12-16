@@ -9,5 +9,8 @@ func registry() []Check {
 		Sitemap,
 		LLMSTxt,
 		ProductData,
+		PageMetadata,
+		Policies,
+		Transport,
 	}
 }
