@@ -23,7 +23,14 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
       - name: Formatting
-        run: test -z "$(gofmt -l .)"
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "gofmt would change:"
+            echo "$unformatted"
+            gofmt -d .
+            exit 1
+          fi
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build -o /dev/null ./cmd/agentready
