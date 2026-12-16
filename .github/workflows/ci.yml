@@ -18,7 +18,7 @@ jobs:
         # The oldest supported release (see go.mod) and the current stable one.
         go: ["1.22", "stable"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
