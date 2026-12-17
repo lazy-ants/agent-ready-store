@@ -1,11 +1,13 @@
 // Package sitemap reads sitemaps.org XML: a urlset of page URLs or a
 // sitemapindex pointing at child sitemaps.
 //
-// Limit: gzip-compressed sitemaps (.xml.gz) are not read.
+// Gzip-compressed sitemaps (.xml.gz) are recognised by their content and
+// decompressed up to maxDecompressed bytes.
 package sitemap
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -22,6 +24,10 @@ const (
 
 // ErrNotSitemap is returned when the document is not a sitemap.
 var ErrNotSitemap = errors.New("not a sitemap document")
+
+// maxDecompressed bounds what a compressed sitemap may expand to, so a small
+// download cannot exhaust memory.
+const maxDecompressed = 16 << 20
 
 // Document is a parsed sitemap.
 type Document struct {
@@ -41,8 +47,31 @@ type xmlLoc struct {
 	Loc string `xml:"loc"`
 }
 
-// Parse decodes a sitemap document.
+// gunzip expands data if it is a gzip stream and returns it unchanged if not.
+func gunzip(data []byte, limit int64) ([]byte, error) {
+	if len(data) < 2 || data[0] != 0x1f || data[1] != 0x8b {
+		return data, nil
+	}
+	r, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	out, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(out)) > limit {
+		return nil, errors.New("decompressed sitemap is too large")
+	}
+	return out, nil
+}
+
+// Parse decodes a sitemap document, plain or gzip-compressed.
 func Parse(data []byte) (*Document, error) {
+	data, err := gunzip(data, maxDecompressed)
+	if err != nil {
+		return nil, errors.Join(ErrNotSitemap, err)
+	}
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	dec.Strict = false
 	var raw xmlDoc

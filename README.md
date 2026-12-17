@@ -146,7 +146,7 @@ Only audit stores you own or are allowed to test.
 - **Heuristics.** Platform detection, policy link detection and "advertised feed" detection work from page markers and keywords and can be wrong. Notes say so.
 - **Shopify `/products.json`.** It is public on most Shopify stores and useful to agents, and equally to scrapers. Whether to keep it open is a business decision. The check only rewards it being machine-readable.
 - **No vendor agent protocols.** Vendor-specific agent endpoints and APIs are not probed: they change fast and cannot be verified from outside.
-- **gzip sitemaps** (`.xml.gz`) are not read. Percent-encoding in `robots.txt` patterns is not normalised.
+- **gzip sitemaps** (`.xml.gz`) are read up to 16 MiB decompressed; the compressed download is still bound by `-max-body`. Percent-encoding in `robots.txt` patterns is not normalised.
 - **Speed is yours.** Time to first byte is measured from the machine that runs the audit and includes DNS, TLS and redirects.
 
 Shopify, Magento, WooCommerce, BigCommerce, Sylius, ChatGPT, Perplexity and the other names above are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
