@@ -3,10 +3,16 @@
 // token equals the agent wins (otherwise the "*" group), the longest matching
 // rule wins, and Allow beats Disallow on a tie.
 //
-// Limits: percent-encoding is not normalised and Crawl-delay is ignored.
+// Patterns and paths are compared in one percent-encoded form, so "/caf%c3%a9",
+// "/caf%C3%A9" and "/café" are the same path.
+//
+// Limit: Crawl-delay is ignored.
 package robots
 
-import "strings"
+import (
+	"encoding/hex"
+	"strings"
+)
 
 // Rule is one Allow or Disallow line.
 type Rule struct {
@@ -121,20 +127,72 @@ func (f *File) Allowed(agent, path string) bool {
 	if path == "" {
 		path = "/"
 	}
+	// A literal "*" or "$" in a path is matched by "%2A" or "%24" in a rule.
+	path = escapeSpecials(normalize(path))
 	best, allow := -1, true
 	for _, r := range f.rulesFor(agent) {
 		if r.Pattern == "" {
 			continue // "Disallow:" with no value allows everything
 		}
-		if !matches(r.Pattern, path) {
+		pattern := normalizePattern(r.Pattern)
+		if !matches(pattern, path) {
 			continue
 		}
-		n := len(r.Pattern)
+		n := len(pattern) // the most specific rule is the one with the most octets
 		if n > best || (n == best && r.Allow && !allow) {
 			best, allow = n, r.Allow
 		}
 	}
 	return allow
+}
+
+// normalize rewrites s as RFC 9309 section 2.2.2 compares it: octets outside
+// printable ASCII are percent-encoded, escapes of unreserved characters are
+// decoded, and every other escape is kept with upper-case digits. Reserved
+// characters stay as written, so "%2F" never equals "/".
+func normalize(s string) string {
+	const digits = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '%' && i+2 < len(s) {
+			if v, err := hex.DecodeString(s[i+1 : i+3]); err == nil {
+				if isUnreserved(v[0]) {
+					b.WriteByte(v[0])
+				} else {
+					b.Write([]byte{'%', digits[v[0]>>4], digits[v[0]&0x0f]})
+				}
+				i += 2
+				continue
+			}
+		}
+		if c <= 0x20 || c >= 0x7f {
+			b.Write([]byte{'%', digits[c>>4], digits[c&0x0f]})
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+func isUnreserved(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-._~", c) >= 0
+}
+
+func escapeSpecials(path string) string {
+	return strings.NewReplacer("*", "%2A", "$", "%24").Replace(path)
+}
+
+// normalizePattern normalises a rule, keeping "*" and a final "$" as operators.
+// A "$" elsewhere is an ordinary character.
+func normalizePattern(pattern string) string {
+	pattern = normalize(pattern)
+	body, anchored := strings.CutSuffix(pattern, "$")
+	body = strings.ReplaceAll(body, "$", "%24")
+	if anchored {
+		body += "$"
+	}
+	return body
 }
 
 // matches implements the "*" wildcard and "$" end anchor.
