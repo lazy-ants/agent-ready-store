@@ -16,7 +16,10 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # Release binaries get the standard library of the current Go release. go.mod only
+          # states the oldest version that can build the code.
+          go-version: stable
+          check-latest: true
       - run: go test ./...
       - uses: goreleaser/goreleaser-action@v7
         with:
