@@ -200,3 +200,22 @@ func TestMatchesTable(t *testing.T) {
 		}
 	}
 }
+
+// RFC 9309 section 2.2.4: records outside the protocol must not end a group.
+func TestOtherRecordsDoNotSplitAGroup(t *testing.T) {
+	for _, record := range []string{"Crawl-delay: 10", "Host: example.com", "Sitemap: https://example.com/s.xml"} {
+		f := Parse("User-agent: GPTBot\n" + record + "\nUser-agent: ClaudeBot\nDisallow: /\n")
+		for _, agent := range []string{"GPTBot", "ClaudeBot"} {
+			if f.Allowed(agent, "/products/a") {
+				t.Errorf("%q split the group: %s is allowed", record, agent)
+			}
+		}
+	}
+}
+
+func TestARuleStillEndsTheListOfAgents(t *testing.T) {
+	f := Parse("User-agent: GPTBot\nDisallow: /a\nCrawl-delay: 1\nUser-agent: ClaudeBot\nDisallow: /b\n")
+	if !f.Allowed("GPTBot", "/b") || !f.Allowed("ClaudeBot", "/a") {
+		t.Fatal("two separate groups were merged")
+	}
+}

@@ -73,8 +73,8 @@ func Parse(text string) *File {
 			if val != "" {
 				f.Sitemaps = append(f.Sitemaps, val)
 			}
-		default:
-			lastWasAgent = false
+			// Any other record (Crawl-delay, Host, ...) is skipped without ending
+			// the group, as RFC 9309 section 2.2.4 requires.
 		}
 	}
 	return f
