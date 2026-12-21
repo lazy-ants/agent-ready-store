@@ -219,3 +219,21 @@ func TestARuleStillEndsTheListOfAgents(t *testing.T) {
 		t.Fatal("two separate groups were merged")
 	}
 }
+
+func TestLineEndings(t *testing.T) {
+	// RFC 9309 section 2.1 allows LF, CR and CRLF as line terminators.
+	for name, nl := range map[string]string{"LF": "\n", "CR": "\r", "CRLF": "\r\n"} {
+		t.Run(name, func(t *testing.T) {
+			f := Parse("User-agent: GPTBot" + nl + "Disallow: /private" + nl + "Sitemap: https://example.com/s.xml" + nl)
+			if f.Allowed("GPTBot", "/private/x") {
+				t.Errorf("/private/x allowed, want blocked")
+			}
+			if !f.Allowed("GPTBot", "/public") {
+				t.Errorf("/public blocked, want allowed")
+			}
+			if len(f.Sitemaps) != 1 || f.Sitemaps[0] != "https://example.com/s.xml" {
+				t.Errorf("sitemaps = %v", f.Sitemaps)
+			}
+		})
+	}
+}

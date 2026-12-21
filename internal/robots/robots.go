@@ -40,6 +40,8 @@ func Parse(text string) *File {
 	lastWasAgent := false
 
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
+	// RFC 9309 section 2.1: a line ends with LF, CR or CRLF.
+	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		if i := strings.IndexByte(line, '#'); i >= 0 {
