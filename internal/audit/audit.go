@@ -189,7 +189,7 @@ func collectSitemapURLs(ev *check.Evidence, get func(string) *check.Fetch, host 
 		if child == "" {
 			child = c
 		}
-		if strings.Contains(strings.ToLower(u.Path), "product") {
+		if strings.Contains(strings.ToLower(u.Path+"?"+u.RawQuery), "product") {
 			child = c
 			break
 		}

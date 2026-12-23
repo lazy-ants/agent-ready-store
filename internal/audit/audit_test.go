@@ -376,3 +376,31 @@ func TestRunAllTreatsNonPositiveConcurrencyAsOne(t *testing.T) {
 		t.Fatalf("err = %v", out[0].Err)
 	}
 }
+
+// BigCommerce names its child sitemaps with a query: /xmlsitemap.php?type=products.
+func TestSitemapIndexPrefersTheProductChildNamedInTheQuery(t *testing.T) {
+	var h http.HandlerFunc = func(w http.ResponseWriter, r *http.Request) {
+		base := "http://" + r.Host
+		w.Header().Set("Content-Type", "application/xml")
+		switch r.URL.RequestURI() {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html lang="en"></html>`))
+		case "/sitemap.xml":
+			_, _ = w.Write([]byte(`<sitemapindex><sitemap><loc>` + base + `/xmlsitemap.php?type=pages&amp;page=1</loc></sitemap>` +
+				`<sitemap><loc>` + base + `/xmlsitemap.php?type=products&amp;page=1</loc></sitemap></sitemapindex>`))
+		case "/xmlsitemap.php?type=pages&page=1":
+			_, _ = w.Write([]byte(`<urlset><url><loc>` + base + `/about</loc></url></urlset>`))
+		case "/xmlsitemap.php?type=products&page=1":
+			_, _ = w.Write([]byte(`<urlset><url><loc>` + base + `/product/9</loc></url></urlset>`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}
+	s := testsite.New(h, false)
+	defer s.Close()
+
+	if rep := auditSite(t, s); !strings.HasSuffix(rep.ProductURL, "/product/9") {
+		t.Fatalf("product URL = %q", rep.ProductURL)
+	}
+}
