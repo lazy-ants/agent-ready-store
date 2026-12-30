@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -39,6 +40,10 @@ func describe(f *Fetch) string {
 		return "request failed: " + f.Err.Error()
 	case f.Failed():
 		return fmt.Sprintf("server error (HTTP %d)", f.Status())
+	case f.Status() == http.StatusUnauthorized || f.Status() == http.StatusForbidden:
+		return fmt.Sprintf("access denied (HTTP %d)", f.Status())
+	case f.Status() == http.StatusTooManyRequests:
+		return fmt.Sprintf("too many requests (HTTP %d)", f.Status())
 	case f.Absent():
 		return fmt.Sprintf("not found (HTTP %d)", f.Status())
 	case !f.OK():

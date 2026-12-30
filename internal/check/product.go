@@ -96,6 +96,9 @@ func ProductData(ev *Evidence) Result {
 		switch {
 		case ev.ProductURL == "":
 			b.summary("no Product JSON-LD on the home page and no product page could be discovered")
+		case ev.Product != nil && !ev.Product.OK():
+			b.summary("the product page " + ev.ProductURL + " could not be read: " + describe(ev.Product))
+			b.note("The markup of that page is unknown. A page that refuses this audit may refuse shopping agents too.")
 		default:
 			b.summary("no Product JSON-LD found on " + ev.ProductURL)
 		}

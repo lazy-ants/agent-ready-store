@@ -139,3 +139,21 @@ func TestScoreProductNothingWrongMeansNothingMissing(t *testing.T) {
 		t.Fatalf("points=%d missing=%v", pts, missing)
 	}
 }
+
+func TestProductPageThatCannotBeReadIsNotCalledUnmarked(t *testing.T) {
+	for want, f := range map[string]*Fetch{
+		"access denied (HTTP 403)":     page(403, "text/html", "<html></html>"),
+		"access denied (HTTP 401)":     page(401, "text/html", "<html></html>"),
+		"too many requests (HTTP 429)": page(429, "text/html", "<html></html>"),
+		"not found (HTTP 404)":         page(404, "text/html", "<html></html>"),
+		"server error (HTTP 503)":      page(503, "text/html", "<html></html>"),
+		"connection refused":           failedFetch(),
+	} {
+		ev := evWithHome(`<html></html>`)
+		ev.ProductURL, ev.Product = "https://shop.example/products/a", f
+		r := ProductData(ev)
+		if r.Points != 0 || !strings.Contains(r.Summary, "could not be read") || !strings.Contains(r.Summary, want) {
+			t.Errorf("want %q, result = %+v", want, r)
+		}
+	}
+}
