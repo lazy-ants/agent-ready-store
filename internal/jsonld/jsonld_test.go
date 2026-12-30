@@ -313,3 +313,12 @@ func TestAggregateOfferWithAPriceKeepsTheOffersItLists(t *testing.T) {
 		t.Errorf("listed offers = %+v", got[1:])
 	}
 }
+
+func TestEveryItemAvailabilityMemberIsValid(t *testing.T) {
+	for _, v := range []string{"BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "MadeToOrder",
+		"OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "Reserved", "SoldOut"} {
+		if o := (Offer{Availability: normaliseAvailability("https://schema.org/" + v)}); !o.ValidAvailability() {
+			t.Errorf("%s is a schema.org ItemAvailability value and was refused", v)
+		}
+	}
+}

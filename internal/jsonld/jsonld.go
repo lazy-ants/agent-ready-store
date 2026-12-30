@@ -41,10 +41,12 @@ func (o Offer) HasCurrency() bool {
 	return true
 }
 
+// validAvailability holds the members of https://schema.org/ItemAvailability.
 var validAvailability = map[string]bool{
 	"instock": true, "outofstock": true, "preorder": true, "backorder": true,
 	"soldout": true, "limitedavailability": true, "instoreonly": true,
 	"onlineonly": true, "discontinued": true, "presale": true,
+	"madetoorder": true, "reserved": true,
 }
 
 // ValidAvailability reports whether the offer uses a schema.org
