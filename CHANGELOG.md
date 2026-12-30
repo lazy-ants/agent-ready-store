@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2
+
+Scores can rise compared with 0.2.1: these fixes remove points that were lost by mistake.
+
+### Fixed
+- sitemap: a sitemap longer than `-max-body`, or than 16 MiB decompressed, is judged by the part that was read. It was reported as invalid XML.
+- audit: Product markup on the home page no longer stops the audit from opening a product page.
+- jsonld: availability is read from the offers listed in an AggregateOffer that has its own price.
+- jsonld: `MadeToOrder` and `Reserved` are accepted as availability.
+- check: a product page that could not be read is reported as such, not as a page without markup. HTTP 401, 403 and 429 are no longer called "not found".
+
 ## 0.2.1
 
 ### Fixed
