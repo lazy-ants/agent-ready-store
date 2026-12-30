@@ -298,3 +298,18 @@ func TestNormaliseAvailability(t *testing.T) {
 		}
 	}
 }
+
+func TestAggregateOfferWithAPriceKeepsTheOffersItLists(t *testing.T) {
+	res := Parse([]string{`{"@type":"Product","name":"Shoe","offers":{"@type":"AggregateOffer","lowPrice":"40","highPrice":"60","priceCurrency":"EUR",
+"offers":[{"@type":"Offer","price":"40","availability":"https://schema.org/OutOfStock"},{"@type":"Offer","price":"60","availability":"https://schema.org/InStock"}]}}`})
+	got := res.Products[0].Offers
+	if len(got) != 3 {
+		t.Fatalf("offers = %+v, want the aggregate and its two offers", got)
+	}
+	if !got[0].HasPrice() || !got[0].HasCurrency() {
+		t.Errorf("aggregate = %+v", got[0])
+	}
+	if !got[1].ValidAvailability() || !got[2].ValidAvailability() {
+		t.Errorf("listed offers = %+v", got[1:])
+	}
+}

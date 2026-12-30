@@ -309,10 +309,13 @@ func offers(v any, depth int) []Offer {
 	switch x := v.(type) {
 	case map[string]any:
 		o := offer(x)
-		if nested := offers(x["offers"], depth+1); len(nested) > 0 && o.Price == "" {
-			return nested // an AggregateOffer that lists its offers
+		// An AggregateOffer may state the price range itself and leave the
+		// availability to the offers it lists, so both count.
+		nested := offers(x["offers"], depth+1)
+		if len(nested) > 0 && o.Price == "" {
+			return nested
 		}
-		return []Offer{o}
+		return append([]Offer{o}, nested...)
 	case []any:
 		var out []Offer
 		for _, e := range x {
