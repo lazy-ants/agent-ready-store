@@ -139,7 +139,7 @@ Only audit stores you own or are allowed to test.
 ## Limits and honesty
 
 - **A checklist, not a ranking.** A high score means the basics are in place. It does not mean any assistant will recommend your products, and nobody outside the vendors knows how they choose.
-- **One product page.** The product checks look at a single page picked from the sitemap or the home page. A catalogue can be inconsistent. Audit more than one URL for confidence.
+- **One product page.** The product checks look at a single page picked from the sitemap or the home page. If the URL you pass is itself a product page, that page is used. A catalogue can be inconsistent. Audit more than one URL for confidence.
 - **No JavaScript.** Pages are not rendered. Structured data added by client-side scripts is invisible to this tool and to many simple crawlers, which is exactly why it is reported.
 - **robots.txt is a convention.** Agents acting for a user may not honour it the way search crawlers do. The check reports what your file says, not what every agent does. The bot lists are samples of well-known user agents, not complete registries.
 - **llms.txt is a proposal.** It is not a standard and few products read it yet, so it carries a small weight.

@@ -95,14 +95,18 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 	ev.SitemapURLs = collectSitemapURLs(ev, get, home.URL.Host)
 
 	// Choose the product page to sample.
-	homeStructured := jsonld.Parse(ev.HomeDoc.JSONLD)
+	// A target with a path of its own and Product markup is the product page
+	// the user asked about. At the root such markup is often a short teaser
+	// for featured products, so a real product page is still sampled when
+	// there is one.
+	homeHasProduct := len(jsonld.Parse(ev.HomeDoc.JSONLD).Products) > 0
 	productURL := ""
-	switch {
-	case len(homeStructured.Products) > 0:
-		ev.ProductURL = home.URL.String()
-	default:
+	if !homeHasProduct || u.Path == "/" {
 		productURL = pickProductURL(ev.SitemapURLs, ev.HomeDoc, home.URL)
-		ev.ProductURL = productURL
+	}
+	ev.ProductURL = productURL
+	if productURL == "" && homeHasProduct {
+		ev.ProductURL = home.URL.String()
 	}
 
 	// Stage B: the product page and platform specific endpoints, in parallel.
@@ -119,6 +123,9 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 	if ev.Product.OK() {
 		ev.ProductDoc = htmlmeta.Parse(ev.Product.Body())
 		blocks = append(blocks, ev.ProductDoc.JSONLD...)
+	}
+	if homeHasProduct && (ev.ProductDoc == nil || len(jsonld.Parse(ev.ProductDoc.JSONLD).Products) == 0) {
+		ev.ProductURL = home.URL.String() // the only page with Product markup
 	}
 	ev.Structured = jsonld.Parse(blocks)
 

@@ -439,3 +439,63 @@ func TestSitemapLargerThanTheBodyLimitIsStillUsed(t *testing.T) {
 		t.Errorf("catalogue = %+v", c)
 	}
 }
+
+const (
+	teaserHTML = `<html lang="en"><head><script type="application/ld+json">{"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"Mug"}}]}</script></head></html>`
+	fullHTML   = `<html lang="en"><head><script type="application/ld+json">{"@type":"Product","name":"Blue mug","sku":"M-1","offers":{"price":"9","priceCurrency":"EUR","availability":"https://schema.org/InStock"}}</script></head></html>`
+	oneProduct = `<urlset><url><loc>{{BASE}}/products/mug</loc></url></urlset>`
+)
+
+// Home pages often list featured products with nothing but a name. The product
+// page is where the full data is.
+func TestFeaturedProductsOnTheHomePageDoNotReplaceTheProductPage(t *testing.T) {
+	s := testsite.New(testsite.Handler(map[string]testsite.Resource{
+		"/":             {Type: "text/html", Body: teaserHTML},
+		"/sitemap.xml":  {Type: "application/xml", Body: oneProduct},
+		"/products/mug": {Type: "text/html", Body: fullHTML},
+	}, nil), false)
+	defer s.Close()
+
+	rep := auditSite(t, s)
+	if rep.ProductURL != s.URL+"/products/mug" {
+		t.Fatalf("product URL = %q", rep.ProductURL)
+	}
+	if c := byID(t, rep, "product-structured-data"); c.Points != 25 { // 10 found, 7 price, 4 availability, 3 sku, 1 name
+		t.Fatalf("product data = %+v", c)
+	}
+}
+
+func TestHomePageProductIsReportedWhenTheProductPageHasNone(t *testing.T) {
+	for name, res := range map[string]testsite.Resource{
+		"no markup":   {Type: "text/html", Body: `<html lang="en"></html>`},
+		"unavailable": {Type: "text/html", Status: http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testsite.New(testsite.Handler(map[string]testsite.Resource{
+				"/":             {Type: "text/html", Body: teaserHTML},
+				"/sitemap.xml":  {Type: "application/xml", Body: oneProduct},
+				"/products/mug": res,
+			}, nil), false)
+			defer s.Close()
+			if rep := auditSite(t, s); rep.ProductURL != s.URL+"/" {
+				t.Fatalf("product URL = %q, want the home page", rep.ProductURL)
+			}
+		})
+	}
+}
+
+func TestTargetThatIsAProductPageIsTheSample(t *testing.T) {
+	s := testsite.New(testsite.Handler(map[string]testsite.Resource{
+		"/blue-mug.html": {Type: "text/html", Body: fullHTML},
+		"/sitemap.xml":   {Type: "application/xml", Body: oneProduct},
+	}, nil), false)
+	defer s.Close()
+
+	rep, err := Run(context.Background(), fetch.New(s.Options()), s.URL+"/blue-mug.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.ProductURL != s.URL+"/blue-mug.html" || rep.Requests != 4 {
+		t.Fatalf("product URL = %q after %d requests", rep.ProductURL, rep.Requests)
+	}
+}
