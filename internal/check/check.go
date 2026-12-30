@@ -13,6 +13,7 @@ import (
 	"github.com/lazy-ants/agent-ready-store/internal/jsonld"
 	"github.com/lazy-ants/agent-ready-store/internal/platform"
 	"github.com/lazy-ants/agent-ready-store/internal/robots"
+	"github.com/lazy-ants/agent-ready-store/internal/sitemap"
 )
 
 // Status is the outcome class of a check.
@@ -115,6 +116,15 @@ func (f *Fetch) Body() []byte {
 		return nil
 	}
 	return f.Resp.Body
+}
+
+// SitemapDoc parses the response as a sitemap. A response cut off by the size
+// limit yields the entries that were read.
+func (f *Fetch) SitemapDoc() (*sitemap.Document, error) {
+	if !f.OK() {
+		return nil, sitemap.ErrNotSitemap
+	}
+	return sitemap.Parse(f.Body(), f.Resp.Truncated)
 }
 
 // Evidence is everything the audit gathered about one store.

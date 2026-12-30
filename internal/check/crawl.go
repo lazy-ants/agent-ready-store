@@ -3,8 +3,6 @@ package check
 import (
 	"fmt"
 	"strings"
-
-	"github.com/lazy-ants/agent-ready-store/internal/sitemap"
 )
 
 // retrievalAgents fetch pages on behalf of a user or to answer questions.
@@ -184,13 +182,17 @@ func Sitemap(ev *Evidence) Result {
 	case !f.OK():
 		parts = append(parts, "sitemap "+describe(f))
 	default:
-		doc, err := sitemap.Parse(f.Body())
+		doc, err := f.SitemapDoc()
 		switch {
 		case err != nil:
 			parts = append(parts, "the sitemap response is not valid sitemap XML")
 		case len(doc.URLs) == 0:
 			b.award(2)
 			parts = append(parts, "the sitemap is valid but lists no URLs")
+		case doc.Partial:
+			b.award(4)
+			parts = append(parts, fmt.Sprintf("%s with at least %d entr%s", doc.Kind, len(doc.URLs), plural(len(doc.URLs), "y", "ies")))
+			b.note("Only the beginning of the sitemap was read because of the size limit. Raise -max-body to read more of it.")
 		default:
 			b.award(4)
 			parts = append(parts, fmt.Sprintf("valid %s with %d entr%s", doc.Kind, len(doc.URLs), plural(len(doc.URLs), "y", "ies")))

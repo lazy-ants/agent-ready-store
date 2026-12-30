@@ -144,10 +144,7 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 }
 
 func validSitemap(f *check.Fetch) bool {
-	if !f.OK() {
-		return false
-	}
-	_, err := sitemap.Parse(f.Body())
+	_, err := f.SitemapDoc()
 	return err == nil
 }
 
@@ -169,10 +166,7 @@ func sameHostSitemap(f *robots.File, host string) string {
 // collectSitemapURLs returns page URLs from the sitemap. For a sitemap index
 // it also reads one child, preferring a product sitemap.
 func collectSitemapURLs(ev *check.Evidence, get func(string) *check.Fetch, host string) []string {
-	if !ev.Sitemap.OK() {
-		return nil
-	}
-	doc, err := sitemap.Parse(ev.Sitemap.Body())
+	doc, err := ev.Sitemap.SitemapDoc()
 	if err != nil {
 		return nil
 	}
@@ -198,10 +192,7 @@ func collectSitemapURLs(ev *check.Evidence, get func(string) *check.Fetch, host 
 		return nil
 	}
 	ev.ChildSitemap = get(child)
-	if !ev.ChildSitemap.OK() {
-		return nil
-	}
-	childDoc, err := sitemap.Parse(ev.ChildSitemap.Body())
+	childDoc, err := ev.ChildSitemap.SitemapDoc()
 	if err != nil || childDoc.Kind != sitemap.KindURLSet {
 		return nil
 	}

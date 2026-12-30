@@ -21,7 +21,7 @@ func compress(t *testing.T, data []byte) []byte {
 }
 
 func TestParseGzippedSitemap(t *testing.T) {
-	doc, err := Parse(compress(t, []byte(`<urlset><url><loc>https://shop.example/products/a</loc></url></urlset>`)))
+	doc, err := Parse(compress(t, []byte(`<urlset><url><loc>https://shop.example/products/a</loc></url></urlset>`)), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestParseRejectsBrokenGzip(t *testing.T) {
 		"header":    {0x1f, 0x8b, 0x00},
 		"not xml":   compress(t, []byte("plain text")),
 	} {
-		if _, err := Parse(in); !errors.Is(err, ErrNotSitemap) {
+		if _, err := Parse(in, false); !errors.Is(err, ErrNotSitemap) {
 			t.Errorf("%s: err = %v, want ErrNotSitemap", name, err)
 		}
 	}
@@ -45,10 +45,10 @@ func TestParseRejectsBrokenGzip(t *testing.T) {
 
 func TestGunzipStopsAtTheLimit(t *testing.T) {
 	bomb := compress(t, bytes.Repeat([]byte("a"), 1001))
-	if _, err := gunzip(bomb, 1000); err == nil {
-		t.Fatal("expected an error above the limit")
+	if out, cut, err := gunzip(bomb, 1000, false); err != nil || !cut || len(out) != 1000 {
+		t.Fatalf("above the limit: %d bytes, cut %v, err %v", len(out), cut, err)
 	}
-	if out, err := gunzip(bomb, 1001); err != nil || len(out) != 1001 {
-		t.Fatalf("at the limit: %d bytes, err %v", len(out), err)
+	if out, cut, err := gunzip(bomb, 1001, false); err != nil || cut || len(out) != 1001 {
+		t.Fatalf("at the limit: %d bytes, cut %v, err %v", len(out), cut, err)
 	}
 }

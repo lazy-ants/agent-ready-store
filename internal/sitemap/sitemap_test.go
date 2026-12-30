@@ -12,7 +12,7 @@ func TestParseURLSet(t *testing.T) {
   <url><loc>https://shop.example/</loc><lastmod>2026-01-01</lastmod></url>
   <url><loc> https://shop.example/products/a </loc></url>
   <url><loc></loc></url>
-</urlset>`))
+</urlset>`), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestParseSitemapIndex(t *testing.T) {
 	doc, err := Parse([]byte(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap><loc>https://shop.example/sitemap_products_1.xml</loc></sitemap>
   <sitemap><loc>https://shop.example/sitemap_pages_1.xml</loc></sitemap>
-</sitemapindex>`))
+</sitemapindex>`), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestParseSitemapIndex(t *testing.T) {
 }
 
 func TestParseEmptyURLSetIsStillASitemap(t *testing.T) {
-	doc, err := Parse([]byte(`<urlset></urlset>`))
+	doc, err := Parse([]byte(`<urlset></urlset>`), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestParseRejectsOtherDocuments(t *testing.T) {
 		"garbled": `<urlset><url><loc>x</url>`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Parse([]byte(in)); !errors.Is(err, ErrNotSitemap) {
+			if _, err := Parse([]byte(in), false); !errors.Is(err, ErrNotSitemap) {
 				t.Fatalf("err = %v, want ErrNotSitemap", err)
 			}
 		})

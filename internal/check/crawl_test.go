@@ -239,3 +239,16 @@ func TestLooksLikeHTML(t *testing.T) {
 		}
 	}
 }
+
+func TestSitemapCutByTheSizeLimit(t *testing.T) {
+	f := page(200, "application/xml", `<urlset><url><loc>https://shop.example/a</loc></url><url><loc>https://sho`)
+	f.Resp.Truncated = true
+	r := Sitemap(&Evidence{Sitemap: f})
+	if r.Points != 4 || !strings.Contains(r.Summary, "at least 1 entry") || !hasNote(r, "-max-body") {
+		t.Fatalf("result = %+v", r)
+	}
+	f.Resp.Truncated = false
+	if r := Sitemap(&Evidence{Sitemap: f}); r.Points != 0 {
+		t.Fatalf("the same bytes as a complete response are broken XML: %+v", r)
+	}
+}

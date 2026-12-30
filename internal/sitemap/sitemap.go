@@ -2,7 +2,8 @@
 // sitemapindex pointing at child sitemaps.
 //
 // Gzip-compressed sitemaps (.xml.gz) are recognised by their content and
-// decompressed up to maxDecompressed bytes.
+// decompressed up to maxDecompressed bytes. A sitemap that was cut off, by the
+// download limit or by that one, still yields the entries that were read.
 package sitemap
 
 import (
@@ -35,6 +36,8 @@ type Document struct {
 	// URLs holds page locations for a urlset, or child sitemap locations for
 	// an index.
 	URLs []string
+	// Partial is set when only the beginning of the sitemap was read.
+	Partial bool
 }
 
 type xmlDoc struct {
@@ -48,34 +51,40 @@ type xmlLoc struct {
 }
 
 // gunzip expands data if it is a gzip stream and returns it unchanged if not.
-func gunzip(data []byte, limit int64) ([]byte, error) {
+// At most limit bytes are returned; cut reports that there was more. With
+// truncated set, a stream that ends early is not an error.
+func gunzip(data []byte, limit int64, truncated bool) (out []byte, cut bool, err error) {
 	if len(data) < 2 || data[0] != 0x1f || data[1] != 0x8b {
-		return data, nil
+		return data, truncated, nil
 	}
 	r, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	out, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return nil, err
+	out, err = io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil && !(truncated && errors.Is(err, io.ErrUnexpectedEOF)) {
+		return nil, false, err
 	}
 	if int64(len(out)) > limit {
-		return nil, errors.New("decompressed sitemap is too large")
+		return out[:limit], true, nil
 	}
-	return out, nil
+	return out, truncated, nil
 }
 
-// Parse decodes a sitemap document, plain or gzip-compressed.
-func Parse(data []byte) (*Document, error) {
-	data, err := gunzip(data, maxDecompressed)
+// Parse decodes a sitemap document, plain or gzip-compressed. Set truncated
+// when data is only the beginning of the document: the entries that are
+// complete are returned instead of an error about the missing end.
+func Parse(data []byte, truncated bool) (*Document, error) {
+	data, cut, err := gunzip(data, maxDecompressed, truncated)
 	if err != nil {
 		return nil, errors.Join(ErrNotSitemap, err)
 	}
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	dec.Strict = false
 	var raw xmlDoc
-	if err := dec.Decode(&raw); err != nil {
+	// On an error raw keeps what was decoded so far. An entry that was cut
+	// is left out or has an empty location, which locs drops.
+	if err := dec.Decode(&raw); err != nil && !(cut && raw.XMLName.Local != "" && dec.InputOffset() >= int64(len(data))) {
 		if errors.Is(err, io.EOF) {
 			return nil, ErrNotSitemap
 		}
@@ -83,9 +92,9 @@ func Parse(data []byte) (*Document, error) {
 	}
 	switch strings.ToLower(raw.XMLName.Local) {
 	case "urlset":
-		return &Document{Kind: KindURLSet, URLs: locs(raw.URLs)}, nil
+		return &Document{Kind: KindURLSet, URLs: locs(raw.URLs), Partial: cut}, nil
 	case "sitemapindex":
-		return &Document{Kind: KindIndex, URLs: locs(raw.Sitemaps)}, nil
+		return &Document{Kind: KindIndex, URLs: locs(raw.Sitemaps), Partial: cut}, nil
 	default:
 		return nil, ErrNotSitemap
 	}

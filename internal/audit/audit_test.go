@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -402,5 +403,39 @@ func TestSitemapIndexPrefersTheProductChildNamedInTheQuery(t *testing.T) {
 
 	if rep := auditSite(t, s); !strings.HasSuffix(rep.ProductURL, "/product/9") {
 		t.Fatalf("product URL = %q", rep.ProductURL)
+	}
+}
+
+// A store with many products has a sitemap larger than the size limit. Its
+// beginning is enough to find a product page.
+func TestSitemapLargerThanTheBodyLimitIsStillUsed(t *testing.T) {
+	var big strings.Builder
+	big.WriteString(`<urlset>`)
+	for i := 0; i < 1000; i++ {
+		fmt.Fprintf(&big, "<url><loc>{{BASE}}/products/item-%d</loc></url>", i)
+	}
+	big.WriteString(`</urlset>`)
+	s := testsite.New(testsite.Handler(map[string]testsite.Resource{
+		"/":                     {Type: "text/html", Body: `<html lang="en"></html>`},
+		"/sitemap.xml":          {Type: "application/xml", Body: `<sitemapindex><sitemap><loc>{{BASE}}/sitemap_products.xml</loc></sitemap></sitemapindex>`},
+		"/sitemap_products.xml": {Type: "application/xml", Body: big.String()},
+		"/products/item-0":      {Type: "text/html", Body: `<html><script type="application/ld+json">{"@type":"Product","name":"Zero"}</script></html>`},
+	}, nil), false)
+	defer s.Close()
+
+	opts := s.Options()
+	opts.MaxBodyBytes = 4 << 10
+	rep, err := Run(context.Background(), fetch.New(opts), s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.ProductURL != s.URL+"/products/item-0" {
+		t.Fatalf("product URL = %q", rep.ProductURL)
+	}
+	if c := byID(t, rep, "product-structured-data"); c.Points == 0 {
+		t.Errorf("product data = %+v", c)
+	}
+	if c := byID(t, rep, "catalog-discovery"); c.Points != 3 {
+		t.Errorf("catalogue = %+v", c)
 	}
 }
