@@ -173,6 +173,50 @@ func TestServerErrorOnHomeStillProducesAReport(t *testing.T) {
 	}
 }
 
+// A store behind bot protection answers every request with the same block page.
+func TestBlockPageIsNotScoredAsTheStorefront(t *testing.T) {
+	s := testsite.New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><head><meta name="description" content="Access denied"></head><body><a href="/products/trap">x</a><a href="/shipping">shipping</a></body></html>`))
+	}), false)
+	defer s.Close()
+
+	rep := auditSite(t, s)
+	if rep.Points != 0 {
+		t.Errorf("points = %d, want 0", rep.Points)
+	}
+	if rep.Requests != 4 { // home, robots, llms, sitemap: links of the block page are not followed
+		t.Errorf("requests = %d, want 4", rep.Requests)
+	}
+	for _, id := range []string{"product-structured-data", "page-metadata", "policies", "transport"} {
+		if c := byID(t, rep, id); !strings.Contains(c.Summary, "access denied (HTTP 403)") {
+			t.Errorf("%s does not say why: %q", id, c.Summary)
+		}
+		if c := byID(t, rep, id); id != "transport" && !strings.Contains(c.Fix, "HTTP 200") {
+			t.Errorf("%s gives advice about a page nobody saw: %q", id, c.Fix)
+		}
+	}
+}
+
+// The sitemap can still lead to a product page that is readable.
+func TestProductPageIsJudgedWhenOnlyTheHomePageFails(t *testing.T) {
+	s := testsite.New(testsite.Handler(map[string]testsite.Resource{
+		"/":            {Type: "text/html", Body: "<html>maintenance</html>", Status: http.StatusServiceUnavailable},
+		"/sitemap.xml": {Type: "application/xml", Body: `<urlset><url><loc>{{BASE}}/product/7</loc></url></urlset>`},
+		"/product/7": {Type: "text/html", Body: `<html lang="en"><head><script type="application/ld+json">{"@type":"Product","name":"Solo"}</script></head>
+<body><a href="/shipping">Shipping</a></body></html>`},
+	}, nil), false)
+	defer s.Close()
+
+	rep := auditSite(t, s)
+	for _, id := range []string{"product-structured-data", "page-metadata", "policies"} {
+		if c := byID(t, rep, id); c.Points == 0 {
+			t.Errorf("%s = %+v", id, c)
+		}
+	}
+}
+
 func TestRedirectedHomeUsesTheFinalOrigin(t *testing.T) {
 	var robotsHit atomic.Bool
 	s := testsite.New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

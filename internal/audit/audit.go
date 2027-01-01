@@ -66,8 +66,12 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 	abs := func(path string) string { return base.String() + path } // path starts with "/"
 
 	ev := &check.Evidence{Target: base, Home: &check.Fetch{Resp: home}}
-	ev.HomeDoc = htmlmeta.Parse(home.Body)
-	ev.Platform = platform.Detect(ev.HomeDoc, home.Header)
+	homeDoc := &htmlmeta.Doc{}
+	if ev.Home.OK() { // the body of an error or block page is not the storefront
+		homeDoc = htmlmeta.Parse(home.Body)
+		ev.HomeDoc = homeDoc
+	}
+	ev.Platform = platform.Detect(homeDoc, home.Header)
 
 	// Stage A: independent files, fetched in parallel.
 	var wg sync.WaitGroup
@@ -99,10 +103,10 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 	// the user asked about. At the root such markup is often a short teaser
 	// for featured products, so a real product page is still sampled when
 	// there is one.
-	homeHasProduct := len(jsonld.Parse(ev.HomeDoc.JSONLD).Products) > 0
+	homeHasProduct := len(jsonld.Parse(homeDoc.JSONLD).Products) > 0
 	productURL := ""
 	if !homeHasProduct || u.Path == "/" {
-		productURL = pickProductURL(ev.SitemapURLs, ev.HomeDoc, home.URL)
+		productURL = pickProductURL(ev.SitemapURLs, homeDoc, home.URL)
 	}
 	ev.ProductURL = productURL
 	if productURL == "" && homeHasProduct {
@@ -119,7 +123,7 @@ func Run(ctx context.Context, client *fetch.Client, target string) (*Report, err
 	}
 	wg.Wait()
 
-	blocks := append([]string(nil), ev.HomeDoc.JSONLD...)
+	blocks := append([]string(nil), homeDoc.JSONLD...)
 	if ev.Product.OK() {
 		ev.ProductDoc = htmlmeta.Parse(ev.Product.Body())
 		blocks = append(blocks, ev.ProductDoc.JSONLD...)

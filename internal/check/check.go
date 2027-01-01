@@ -144,7 +144,7 @@ type Evidence struct {
 
 	Home, Robots, LLMS, Sitemap, ChildSitemap, Product, ShopifyProducts, ShopifyCollections *Fetch
 
-	HomeDoc    *htmlmeta.Doc
+	HomeDoc    *htmlmeta.Doc // nil when the home page did not answer 2xx
 	ProductDoc *htmlmeta.Doc // nil when the home page itself carries the product
 	RobotsFile *robots.File  // nil unless robots.txt was read successfully
 	Structured jsonld.Result // JSON-LD from the home and product pages combined
@@ -153,6 +153,15 @@ type Evidence struct {
 	ProductURL  string   // the page used as the product sample, if any
 	Platform    platform.Detection
 }
+
+// pagesUnread reports that neither the home page nor a product page could be
+// read, so what they contain is unknown rather than missing.
+func (ev *Evidence) pagesUnread() bool {
+	return ev.Home != nil && !ev.Home.OK() && ev.ProductDoc == nil
+}
+
+// fixUnreadable replaces advice about page content nobody could see.
+const fixUnreadable = "Make the home page answer this audit with HTTP 200 first, then run it again."
 
 // Check evaluates one aspect of readiness.
 type Check func(*Evidence) Result

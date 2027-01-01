@@ -26,7 +26,7 @@ func PageMetadata(ev *Evidence) Result {
 
 	doc, where := metadataDoc(ev)
 	if doc == nil {
-		b.summary("the page could not be read")
+		b.summary("the page could not be read: " + describe(ev.Home)).fix(fixUnreadable)
 		return b.finish()
 	}
 	items := []struct {
@@ -81,6 +81,11 @@ func findPolicyLink(ev *Evidence, terms []string) (string, bool) {
 func Policies(ev *Evidence) Result {
 	b := newResult("policies", "Return and shipping policies", 10).
 		fix("Describe returns and shipping with schema.org hasMerchantReturnPolicy and shippingDetails on your offers, and link the policy pages from every page.")
+
+	if ev.pagesUnread() {
+		b.summary("no page could be read: " + describe(ev.Home)).fix(fixUnreadable)
+		return b.finish()
+	}
 
 	judge := func(label string, markup bool, terms []string) string {
 		if markup {

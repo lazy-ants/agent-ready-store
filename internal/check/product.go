@@ -94,6 +94,9 @@ func ProductData(ev *Evidence) Result {
 
 	if len(ev.Structured.Products) == 0 {
 		switch {
+		case ev.ProductURL == "" && ev.pagesUnread():
+			b.summary("the home page could not be read: " + describe(ev.Home)).fix(fixUnreadable)
+			b.note("The markup of the store is unknown. A store that refuses this audit may refuse shopping agents too.")
 		case ev.ProductURL == "":
 			b.summary("no Product JSON-LD on the home page and no product page could be discovered")
 		case ev.Product != nil && !ev.Product.OK():
