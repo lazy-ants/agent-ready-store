@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+Scores can fall compared with 0.2.2 for stores that turn the audit away: these fixes remove points that were not earned.
+
+### Fixed
+- check: a `robots.txt` that answers 401, 403 or 429 no longer earns 12 points as "nothing blocks retrieval agents". Agent access is reported as unknown.
+- audit: when the home page does not answer with 2xx, its body is no longer scored as the storefront and its links are not followed. The checks say why the page could not be read.
+
 ## 0.2.2
 
 Scores can rise compared with 0.2.1: these fixes remove points that were lost by mistake.
