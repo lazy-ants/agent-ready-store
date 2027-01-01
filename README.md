@@ -101,7 +101,7 @@ The weights add up to 100. A test enforces that.
 | Check | Points | How it is scored |
 |---|---:|---|
 | Product structured data | 32 | A `Product` is found (10). Offers carry a numeric price and an ISO 4217 currency (7). `availability` is a schema.org value (4). `sku`, `gtin` or `mpn` (3). `brand` (2). `image` (2). `aggregateRating` with a count (2). `name` and `description` (2). `ProductGroup` variants are merged. |
-| AI retrieval agents may read the store | 12 | `ChatGPT-User`, `OAI-SearchBot` and `PerplexityBot`, 4 points each when `robots.txt` lets them read `/`, `/products/…`, `/product/…` and `/collections/all`; 2 when only part is open. No `robots.txt` means nothing is blocked. An unreadable one scores 0 because the policy is unknown. |
+| AI retrieval agents may read the store | 12 | `ChatGPT-User`, `OAI-SearchBot` and `PerplexityBot`, 4 points each when `robots.txt` lets them read `/`, `/products/…`, `/product/…` and `/collections/all`; 2 when only part is open. No `robots.txt` means nothing is blocked. An unreadable one, or one that answers 401, 403 or 429, scores 0 because the policy is unknown. |
 | Page metadata | 10 | 2 points each for canonical link, meta description, `og:title`, `og:image` and `<html lang>`, on the product page when one was found. |
 | Return and shipping policies | 10 | For each of returns and shipping: structured markup (`hasMerchantReturnPolicy`, `shippingDetails`) 5, a discoverable policy page link 3. Link detection uses keywords in English, German, French, Spanish and Dutch (Italian for shipping only). |
 | HTTPS, HSTS and response time | 10 | HTTPS 3. HSTS with at least 180 days 2 (a shorter one 1). Time to first byte up to 800 ms 5, up to 1.8 s 3, up to 3 s 1. |

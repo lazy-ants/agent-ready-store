@@ -5,6 +5,7 @@
 package check
 
 import (
+	"net/http"
 	"net/url"
 	"sort"
 
@@ -95,10 +96,20 @@ func (f *Fetch) Status() int {
 	return f.Resp.Status
 }
 
-// Absent reports a definite "not there" answer: a 4xx status.
+// Absent reports a definite "not there" answer: a 4xx status that is not a refusal.
 func (f *Fetch) Absent() bool {
 	s := f.Status()
-	return s >= 400 && s < 500
+	return s >= 400 && s < 500 && !f.Refused()
+}
+
+// Refused reports an answer that turns this client away (401, 403 or 429). It
+// says nothing about whether the resource exists.
+func (f *Fetch) Refused() bool {
+	switch f.Status() {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests:
+		return true
+	}
+	return false
 }
 
 // Failed reports a request that errored or got a 5xx answer, so the real

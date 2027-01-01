@@ -134,7 +134,7 @@ func TestFetchClassification(t *testing.T) {
 		{"200", fetchWith(200), true, false, false, 200},
 		{"204", fetchWith(204), true, false, false, 204},
 		{"404", fetchWith(404), false, true, false, 404},
-		{"403", fetchWith(403), false, true, false, 403},
+		{"403", fetchWith(403), false, false, false, 403},
 		{"500", fetchWith(500), false, false, true, 500},
 		{"network error", &Fetch{Err: errors.New("boom")}, false, false, true, 0},
 	}

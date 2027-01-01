@@ -65,6 +65,9 @@ func RobotsTxt(ev *Evidence) Result {
 		if f.Absent() {
 			b.note("Crawlers treat a missing robots.txt as \"everything is allowed\", but you cannot state a policy for AI agents.")
 		}
+		if f.Refused() {
+			b.note("The file may exist. Let everyone read /robots.txt, without a login or a bot check.")
+		}
 	case LooksLikeHTML(f):
 		b.summary("robots.txt " + describe(f))
 		b.note("This usually means a catch-all route serves the storefront for unknown URLs.")
@@ -124,6 +127,10 @@ func AIAccess(ev *Evidence) Result {
 		return b.finish()
 	case !readable:
 		b.summary("could not read robots.txt, so agent access is unknown (" + describe(ev.Robots) + ")")
+		if ev.Robots.Refused() {
+			b.note("RFC 9309 lets a crawler read this answer as \"no rules\", but it usually comes from a firewall or bot protection, which may turn the agents away too.")
+			b.fix("Let everyone read /robots.txt, and check that your firewall or bot protection lets ChatGPT-User, OAI-SearchBot and PerplexityBot through.")
+		}
 		return b.finish()
 	}
 

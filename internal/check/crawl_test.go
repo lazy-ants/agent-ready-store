@@ -1,6 +1,7 @@
 package check
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,6 +25,7 @@ func TestRobotsTxt(t *testing.T) {
 	}{
 		{"valid file", evWithRobots(goodRobots), 5, Pass, "1 group(s), 1 sitemap"},
 		{"missing", &Evidence{Robots: page(404, "text/html", "nope")}, 0, Fail, "not found"},
+		{"refused", &Evidence{Robots: page(403, "text/html", "nope")}, 0, Fail, "access denied"},
 		{"network error", &Evidence{Robots: failedFetch()}, 0, Fail, "request failed"},
 		{"server error", &Evidence{Robots: page(503, "", "")}, 0, Fail, "server error"},
 		{"html catch-all", &Evidence{Robots: page(200, "text/html", "<!doctype html><html></html>")}, 0, Fail, "HTML page"},
@@ -82,6 +84,30 @@ func TestAIAccessUnreadableRobotsScoresNothing(t *testing.T) {
 				t.Fatalf("result = %+v", r)
 			}
 		})
+	}
+}
+
+// A firewall that turns the audit away is no proof that agents are welcome.
+func TestRefusedRobotsIsUnknownNotMissing(t *testing.T) {
+	for _, status := range []int{401, 403, 429} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			ev := &Evidence{Robots: page(status, "text/html", "<html></html>")}
+			r := AIAccess(ev)
+			if r.Points != 0 || !strings.Contains(r.Summary, "unknown") || !hasNote(r, "firewall") || !strings.Contains(r.Fix, "firewall") {
+				t.Errorf("access = %+v", r)
+			}
+			if p := AITrainingPolicy(ev); !strings.Contains(p.Summary, "policy unknown") {
+				t.Errorf("training policy = %+v", p)
+			}
+			if f := RobotsTxt(ev); hasNote(f, "missing robots.txt") || !hasNote(f, "may exist") {
+				t.Errorf("robots.txt notes = %v", f.Notes)
+			}
+		})
+	}
+	for _, status := range []int{400, 404, 410} {
+		if r := AIAccess(&Evidence{Robots: page(status, "", "")}); r.Points != 12 {
+			t.Errorf("HTTP %d: points = %d, want 12", status, r.Points)
+		}
 	}
 }
 
